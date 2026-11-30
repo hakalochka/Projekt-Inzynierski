@@ -174,9 +174,13 @@ def top_counts(df: pd.DataFrame, column: str, n: int = 10) -> pd.DataFrame:
 def top_rules(df: pd.DataFrame, n: int = 10) -> pd.DataFrame:
     if df.empty:
         return pd.DataFrame(columns=["regula", "poziom", "liczba"])
-    g = (df.groupby(["regula_id", "opis"]).agg(liczba=("poziom", "size"), poziom=("poziom", "max"))
+    # Grupowanie po samym ID reguły: jedna reguła (np. SCA) może mieć wiele różnych opisów.
+    g = (df.groupby("regula_id").agg(liczba=("poziom", "size"), poziom=("poziom", "max"),
+                                     opis=("opis", lambda s: s.mode().iat[0] if not s.mode().empty else ""),
+                                     warianty=("opis", "nunique"))
            .reset_index().sort_values("liczba", ascending=False).head(n))
     g["regula"] = g["regula_id"] + ": " + g["opis"].str.slice(0, 70)
+    g.loc[g["warianty"] > 1, "regula"] = g["regula_id"] + ": " + g["opis"].str.slice(0, 55) + " (+ inne opisy)"
     return g[["regula", "poziom", "liczba"]]
 
 
