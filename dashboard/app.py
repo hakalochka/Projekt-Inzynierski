@@ -30,15 +30,20 @@ RANGES = {"Ostatnia godzina": 1, "Ostatnie 24 godziny": 24, "Ostatnie 7 dni": 24
 st.set_page_config(page_title="Panel alertów", page_icon="🛡️", layout="wide")
 
 
-def style(fig, height=340):
-    fig.update_layout(height=height, margin=dict(l=10, r=10, t=90, b=10), bargap=0.25,
-                      title=dict(y=0.98, yanchor="top", x=0, xanchor="left"),
-                      legend=dict(orientation="h", yanchor="bottom", y=1.01, x=0, title_text=""),
+def chart(fig, height=340):
+    """Tytuł wykresu jako osobny nagłówek nad wykresem, legenda pod nim - nic się nie nakłada."""
+    title = fig.layout.title.text
+    if title:
+        st.markdown(f"**{title}**")
+    fig.update_layout(title_text="", height=height, margin=dict(l=10, r=10, t=10, b=10), bargap=0.25,
+                      legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0, title_text=""),
                       hoverlabel=dict(namelength=-1))
+    if fig.layout.showlegend is not False and len(fig.data) > 1:
+        fig.update_layout(margin=dict(l=10, r=10, t=40, b=10))
     fig.update_xaxes(showgrid=False)
     fig.update_yaxes(gridwidth=0.5)
     fig.update_traces(marker_line_width=0, selector=dict(type="bar"))
-    return fig
+    st.plotly_chart(fig, width="stretch")
 
 
 @st.cache_data(ttl=60, show_spinner="Pobieranie alertów z Wazuh Indexer...")
@@ -56,7 +61,7 @@ def load(hours: float, demo: bool):
 st.sidebar.title("🛡️ Asystent bezpieczeństwa")
 demo = os.getenv("DEMO", "0") == "1"
 range_label = st.sidebar.selectbox("Zakres czasu", list(RANGES), index=1)
-if st.sidebar.button("Odśwież dane", use_container_width=True):
+if st.sidebar.button("Odśwież dane", width="stretch"):
     load.clear()
 
 try:
@@ -111,7 +116,7 @@ with tab_przeglad:
                  color_discrete_map=SEVERITY_COLORS,
                  labels={"przedzial": "Czas", "liczba": "Liczba alertów", "kategoria": "Poziom"},
                  title=f"Alerty w czasie (przedział: {bucket})")
-    st.plotly_chart(style(fig), use_container_width=True)
+    chart(fig)
 
     left, right = st.columns([3, 2])
     with left:
@@ -121,7 +126,7 @@ with tab_przeglad:
                      labels={"liczba": "Liczba alertów", "regula": "", "poziom": "Poziom"},
                      title="Najczęstsze reguły")
         fig.update_traces(marker_color=SERIES_1)
-        st.plotly_chart(style(fig, 380), use_container_width=True)
+        chart(fig, 380)
     with right:
         by_agent = (df.groupby(["agent", "kategoria"], observed=False).size()
                       .rename("liczba").reset_index())
@@ -130,7 +135,7 @@ with tab_przeglad:
                      color_discrete_map=SEVERITY_COLORS,
                      labels={"agent": "Agent", "liczba": "Liczba alertów", "kategoria": "Poziom"},
                      title="Alerty według agenta")
-        st.plotly_chart(style(fig, 380), use_container_width=True)
+        chart(fig, 380)
 
 # ------------------------------------------------------------------ MITRE
 with tab_mitre:
@@ -147,14 +152,14 @@ with tab_mitre:
                          labels={"liczba": "Liczba alertów", "technika": ""},
                          title="Techniki MITRE ATT&CK")
             fig.update_traces(marker_color=SERIES_1)
-            st.plotly_chart(style(fig), use_container_width=True)
+            chart(fig)
         with right:
             tac = wc.top_counts(m, "mitre_taktyka")
             fig = px.bar(tac.iloc[::-1], x="liczba", y="mitre_taktyka", orientation="h",
                          labels={"liczba": "Liczba alertów", "mitre_taktyka": ""},
                          title="Taktyki MITRE ATT&CK")
             fig.update_traces(marker_color=SERIES_1)
-            st.plotly_chart(style(fig), use_container_width=True)
+            chart(fig)
 
 # ------------------------------------------------------------------ źródła ataków
 with tab_zrodla:
@@ -170,11 +175,11 @@ with tab_zrodla:
                                  "kraj": "Kraj", "max_poziom": "Maks. poziom"},
                          title="Adresy IP z największą liczbą alertów")
             fig.update_traces(marker_color=SERIES_1)
-            st.plotly_chart(style(fig, 380), use_container_width=True)
+            chart(fig, 380)
         with right:
             st.markdown("**Szczegóły adresów źródłowych**")
             show = ips.assign(ostatnio=ips["ostatnio"].dt.strftime("%d.%m %H:%M:%S"))
-            st.dataframe(show, hide_index=True, use_container_width=True, column_config={
+            st.dataframe(show, hide_index=True, width="stretch", column_config={
                 "zrodlo_ip": "Adres IP", "kraj": "Kraj", "liczba": "Alerty",
                 "max_poziom": "Maks. poziom", "ostatnio": "Ostatni alert"})
         users = wc.top_counts(df, "uzytkownik")
@@ -195,7 +200,7 @@ with tab_lista:
     view = lst.drop(columns=["_raw", "grupy", "agent_id", "mitre_technika", "mitre_taktyka", "log"]).head(1000)
     view = view.assign(czas=view["czas"].dt.strftime("%d.%m.%Y %H:%M:%S"))
     st.caption(f"Wyświetlono {len(view)} z {len(lst)} alertów (najnowsze na górze).")
-    st.dataframe(view, hide_index=True, use_container_width=True, height=420, column_config={
+    st.dataframe(view, hide_index=True, width="stretch", height=420, column_config={
         "czas": "Czas", "agent": "Agent",
         "poziom": st.column_config.ProgressColumn("Poziom", min_value=0, max_value=15, format="%d"),
         "kategoria": "Kategoria", "regula_id": "Reguła", "opis": "Opis", "mitre_id": "MITRE",
@@ -226,5 +231,5 @@ with tab_ml:
                      color_discrete_map=SEVERITY_COLORS,
                      labels={"przedzial": "Czas", "liczba": "Liczba wykryć", "kategoria": "Poziom"},
                      title=f"Wykrycia ML w czasie (przedział: {bucket})")
-        st.plotly_chart(style(fig), use_container_width=True)
-        st.dataframe(ml.drop(columns=["_raw"]).head(500), hide_index=True, use_container_width=True)
+        chart(fig)
+        st.dataframe(ml.drop(columns=["_raw"]).head(500), hide_index=True, width="stretch")
