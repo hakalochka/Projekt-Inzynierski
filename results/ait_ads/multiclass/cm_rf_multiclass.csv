@@ -1,0 +1,9 @@
+,BENIGN,cracking,dirb,network_scans,privilege_escalation,reverse_shell,service_scans,wpscan
+BENIGN,11213,6,0,0,0,0,0,0
+cracking,1,0,0,0,0,0,0,0
+dirb,0,0,17,0,0,0,0,0
+network_scans,0,0,0,2,0,0,0,0
+privilege_escalation,1,0,0,0,0,0,0,0
+reverse_shell,1,0,0,0,0,0,0,0
+service_scans,3,0,0,0,0,0,0,0
+wpscan,0,0,1,0,0,0,0,0

@@ -1,0 +1,9 @@
+,precision,recall,f1-score,liczba próbek
+BENIGN,0.9994651929762011,0.9994651929762011,0.9994651929762011,11219
+dirb,0.9444444444444444,1.0,0.9714285714285714,17
+service_scans,0.0,0.0,0.0,3
+network_scans,1.0,1.0,1.0,2
+cracking,0.0,0.0,0.0,1
+privilege_escalation,0.0,0.0,0.0,1
+reverse_shell,0.0,0.0,0.0,1
+wpscan,0.0,0.0,0.0,1
