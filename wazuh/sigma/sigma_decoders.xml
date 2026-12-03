@@ -1,0 +1,27 @@
+<!--
+  Dekoder UFW dla nowszych Ubuntu.
+  Plik kopiujemy na serwer jako /var/ossec/etc/decoders/sigma_decoders.xml
+
+  Wbudowany dekoder "ufw" (0140-kernel_decoders.xml) wymaga znacznika czasu jądra na początku:
+      kernel: [ 2870.303541] [UFW BLOCK] IN=eth0 ...
+  Na nowszych Ubuntu (rsyslog / journald) tego znacznika często nie ma:
+      kernel: [UFW BLOCK] IN=ens5 OUT= MAC=... SRC=... DST=... PROTO=TCP SPT=... DPT=...
+  Wtedy wbudowany dekoder nie działa i reguły firewall nic nie widzą. Ten dekoder obsługuje
+  drugi format; jeśli znacznik jest, nadal działa dekoder wbudowany.
+-->
+
+<decoder name="ufw-bez-czasu">
+  <parent>kernel</parent>
+  <type>firewall</type>
+  <prematch>^[UFW \w+] IN=</prematch>
+  <regex>^[(UFW \w+)] \.+ SRC=(\S+) DST=(\S+)</regex>
+  <regex> \.+ PROTO=(\w+) </regex>
+  <order>action,srcip,dstip,protocol</order>
+</decoder>
+
+<decoder name="ufw-bez-czasu">
+  <parent>kernel</parent>
+  <type>firewall</type>
+  <regex offset="after_regex">^SPT=(\d+) DPT=(\d+) </regex>
+  <order>srcport,dstport</order>
+</decoder>
