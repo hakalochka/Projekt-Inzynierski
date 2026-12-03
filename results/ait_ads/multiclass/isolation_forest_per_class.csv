@@ -1,0 +1,9 @@
+Label,odsetek oznaczony jako anomalia,liczba próbek
+BENIGN,0.0008913450396648543,11219
+dirb,1.0,17
+service_scans,0.0,3
+network_scans,1.0,2
+cracking,0.0,1
+privilege_escalation,0.0,1
+reverse_shell,0.0,1
+wpscan,1.0,1
