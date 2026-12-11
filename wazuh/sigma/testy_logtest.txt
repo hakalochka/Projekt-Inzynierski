@@ -1,0 +1,72 @@
+LINIE TESTOWE DO wazuh-logtest
+==============================
+
+Uruchom na serwerze:   sudo /var/ossec/bin/wazuh-logtest
+Wklejaj linie PO JEDNEJ (Enter po każdej), w jednej sesji - Wazuh pamięta poprzednie
+linie, więc reguły z licznikiem odpalą się dopiero przy odpowiedniej linii.
+Adresy IP są z zakresu dokumentacyjnego (RFC 5737), nie są prawdziwe.
+Wyjście z logtest: Ctrl+C. Przed każdym testem warto zacząć nową sesję (wyjść i wejść).
+
+
+TEST 1 - Sigma e76b413a (podejrzany błąd OpenSSH) -> reguła 100300 od razu
+---------------------------------------------------------------------------
+Dec  3 18:00:01 agent-ofiara sshd[2101]: ssh_dispatch_run_fatal: Connection from 203.0.113.70 port 51515: incorrect signature
+
+Oczekiwane: id: '100300', level: '8'
+
+
+TEST 2 - Sigma fc947f8e, wariant A (różne NIEISTNIEJĄCE konta z jednego IP) -> 100301 przy 4. linii
+----------------------------------------------------------------------------------------------------
+Dec  3 18:01:01 agent-ofiara sshd[2201]: Invalid user test1 from 203.0.113.50 port 50001
+Dec  3 18:01:03 agent-ofiara sshd[2202]: Invalid user test2 from 203.0.113.50 port 50002
+Dec  3 18:01:05 agent-ofiara sshd[2203]: Invalid user test3 from 203.0.113.50 port 50003
+Dec  3 18:01:07 agent-ofiara sshd[2204]: Invalid user test4 from 203.0.113.50 port 50004
+
+Oczekiwane: linie 1-3 -> 5710 (level 5), linia 4 -> 100301 (level 8).
+Dla porównania: wbudowana reguła 5712 odpaliłaby dopiero przy 10 próbach.
+
+
+TEST 3 - Sigma fc947f8e, wariant B (różne ISTNIEJĄCE konta z jednego IP) -> 100302 przy 4. linii
+------------------------------------------------------------------------------------------------
+Dec  3 18:02:01 agent-ofiara sshd[2301]: Failed password for root from 203.0.113.60 port 50101 ssh2
+Dec  3 18:02:03 agent-ofiara sshd[2302]: Failed password for ubuntu from 203.0.113.60 port 50102 ssh2
+Dec  3 18:02:05 agent-ofiara sshd[2303]: Failed password for www-data from 203.0.113.60 port 50103 ssh2
+Dec  3 18:02:07 agent-ofiara sshd[2304]: Failed password for backup from 203.0.113.60 port 50104 ssh2
+
+Oczekiwane: linie 1-3 -> 5760 (level 5), linia 4 -> 100302 (level 8).
+
+Kontrola (fałszywy alarm?): 4 razy "Failed password for root" z tego samego IP NIE powinno dać 100302
+(to jedno konto - takie zgadywanie hasła łapie wbudowana 5763 przy 10 próbach).
+
+
+TEST 4 - Sigma fab0ddf0 (skanowanie portów) -> 100311 przy 11. linii
+---------------------------------------------------------------------
+Format nowszego Ubuntu (bez znacznika czasu jądra) - wymaga sigma_decoders.xml:
+
+Dec  3 18:03:01 agent-ofiara kernel: [UFW BLOCK] IN=ens5 OUT= MAC=0a:00:00:00:00:01:0a:00:00:00:00:02:08:00 SRC=198.51.100.20 DST=172.31.35.192 LEN=44 TOS=0x00 PREC=0x00 TTL=45 ID=1001 PROTO=TCP SPT=40001 DPT=21 WINDOW=1024 RES=0x00 SYN URGP=0
+Dec  3 18:03:01 agent-ofiara kernel: [UFW BLOCK] IN=ens5 OUT= MAC=0a:00:00:00:00:01:0a:00:00:00:00:02:08:00 SRC=198.51.100.20 DST=172.31.35.192 LEN=44 TOS=0x00 PREC=0x00 TTL=45 ID=1002 PROTO=TCP SPT=40001 DPT=23 WINDOW=1024 RES=0x00 SYN URGP=0
+Dec  3 18:03:01 agent-ofiara kernel: [UFW BLOCK] IN=ens5 OUT= MAC=0a:00:00:00:00:01:0a:00:00:00:00:02:08:00 SRC=198.51.100.20 DST=172.31.35.192 LEN=44 TOS=0x00 PREC=0x00 TTL=45 ID=1003 PROTO=TCP SPT=40001 DPT=25 WINDOW=1024 RES=0x00 SYN URGP=0
+Dec  3 18:03:01 agent-ofiara kernel: [UFW BLOCK] IN=ens5 OUT= MAC=0a:00:00:00:00:01:0a:00:00:00:00:02:08:00 SRC=198.51.100.20 DST=172.31.35.192 LEN=44 TOS=0x00 PREC=0x00 TTL=45 ID=1004 PROTO=TCP SPT=40001 DPT=80 WINDOW=1024 RES=0x00 SYN URGP=0
+Dec  3 18:03:01 agent-ofiara kernel: [UFW BLOCK] IN=ens5 OUT= MAC=0a:00:00:00:00:01:0a:00:00:00:00:02:08:00 SRC=198.51.100.20 DST=172.31.35.192 LEN=44 TOS=0x00 PREC=0x00 TTL=45 ID=1005 PROTO=TCP SPT=40001 DPT=110 WINDOW=1024 RES=0x00 SYN URGP=0
+Dec  3 18:03:02 agent-ofiara kernel: [UFW BLOCK] IN=ens5 OUT= MAC=0a:00:00:00:00:01:0a:00:00:00:00:02:08:00 SRC=198.51.100.20 DST=172.31.35.192 LEN=44 TOS=0x00 PREC=0x00 TTL=45 ID=1006 PROTO=TCP SPT=40001 DPT=139 WINDOW=1024 RES=0x00 SYN URGP=0
+Dec  3 18:03:02 agent-ofiara kernel: [UFW BLOCK] IN=ens5 OUT= MAC=0a:00:00:00:00:01:0a:00:00:00:00:02:08:00 SRC=198.51.100.20 DST=172.31.35.192 LEN=44 TOS=0x00 PREC=0x00 TTL=45 ID=1007 PROTO=TCP SPT=40001 DPT=443 WINDOW=1024 RES=0x00 SYN URGP=0
+Dec  3 18:03:02 agent-ofiara kernel: [UFW BLOCK] IN=ens5 OUT= MAC=0a:00:00:00:00:01:0a:00:00:00:00:02:08:00 SRC=198.51.100.20 DST=172.31.35.192 LEN=44 TOS=0x00 PREC=0x00 TTL=45 ID=1008 PROTO=TCP SPT=40001 DPT=445 WINDOW=1024 RES=0x00 SYN URGP=0
+Dec  3 18:03:02 agent-ofiara kernel: [UFW BLOCK] IN=ens5 OUT= MAC=0a:00:00:00:00:01:0a:00:00:00:00:02:08:00 SRC=198.51.100.20 DST=172.31.35.192 LEN=44 TOS=0x00 PREC=0x00 TTL=45 ID=1009 PROTO=TCP SPT=40001 DPT=3306 WINDOW=1024 RES=0x00 SYN URGP=0
+Dec  3 18:03:02 agent-ofiara kernel: [UFW BLOCK] IN=ens5 OUT= MAC=0a:00:00:00:00:01:0a:00:00:00:00:02:08:00 SRC=198.51.100.20 DST=172.31.35.192 LEN=44 TOS=0x00 PREC=0x00 TTL=45 ID=1010 PROTO=TCP SPT=40001 DPT=3389 WINDOW=1024 RES=0x00 SYN URGP=0
+Dec  3 18:03:02 agent-ofiara kernel: [UFW BLOCK] IN=ens5 OUT= MAC=0a:00:00:00:00:01:0a:00:00:00:00:02:08:00 SRC=198.51.100.20 DST=172.31.35.192 LEN=44 TOS=0x00 PREC=0x00 TTL=45 ID=1011 PROTO=TCP SPT=40001 DPT=8080 WINDOW=1024 RES=0x00 SYN URGP=0
+
+Oczekiwane: w "Phase 2" name: 'ufw-bez-czasu', pola srcip, dstport;
+linie 1-10 -> 100310 (level 2, "alert: False" jest OK), linia 11 -> 100311 (level 8).
+
+Jedna linia w starym formacie (ze znacznikiem czasu) - powinien ją zdekodować wbudowany dekoder 'ufw':
+Dec  3 18:04:01 agent-ofiara kernel: [ 2870.303541] [UFW BLOCK] IN=ens5 OUT= MAC=0a:00:00:00:00:01:0a:00:00:00:00:02:08:00 SRC=198.51.100.21 DST=172.31.35.192 LEN=44 TOS=0x00 PREC=0x00 TTL=45 ID=1012 PROTO=TCP SPT=40002 DPT=22 WINDOW=1024 RES=0x00 SYN URGP=0
+
+
+JEŚLI COŚ NIE ODPALA
+--------------------
+- Reguła z licznikiem (100301/100302/100311) odpala o linię za wcześnie -> w sigma_rules.xml
+  zwiększ jej frequency o 1; o linię za późno -> zmniejsz o 1 (minimum to 2; jeśli już jest 2,
+  zostaw i zapisz w raporcie, ile linii faktycznie potrzeba). Potem restart managera.
+- W "Phase 2" UFW nie ma name: 'ufw-bez-czasu' ani 'ufw': sprawdź, czy sigma_decoders.xml
+  leży w /var/ossec/etc/decoders/ i czy manager był zrestartowany.
+- Logtest pokazuje błąd przy starcie: zwykle literówka w XML - komunikat podaje plik i linię.

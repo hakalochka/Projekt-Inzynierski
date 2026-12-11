@@ -1,0 +1,122 @@
+REGUŁY SIGMA -> WAZUH (brute force SSH, skanowanie portów)
+==========================================================
+
+Pliki w tym folderze:
+  sigma_rules.xml        reguły Wazuh (ID 100300-100311)
+  sigma_decoders.xml     dekoder logów UFW dla nowszych Ubuntu
+  testy_logtest.txt      linie testowe do wazuh-logtest + oczekiwane wyniki
+  tabela_mapowania.png   tabela do raportu (Sigma -> Wazuh)
+  sigma_zrodla\          oryginalne reguły Sigma (SigmaHQ, licencja DRL 1.1)
+
+
+1. WYBÓR REGUŁ (do raportu)
+---------------------------
+Źródło: repozytorium SigmaHQ (github.com/SigmaHQ/sigma).
+
+Wybrane:
+  - e76b413a "Suspicious OpenSSH Daemon Error" (rules/linux/builtin/sshd)
+      Komunikaty błędów sshd typowe dla prób exploitacji. Mamy te logi na agencie.
+      4 z 11 komunikatów Wazuh już wykrywa (5707, 5714, 5747, 5748), dodajemy brakujące 7.
+  - fc947f8e "Failed Logins with Different Accounts from Single Source - Linux"
+      Nieudane logowania na ponad 3 różne konta z jednego IP w 24 h (zgadywanie kont / password spraying).
+      Uzupełnia wbudowane 5712 i 5763, które liczą tylko liczbę prób (alarm dopiero przy 10).
+  - fab0ddf0 "Network Scans Count By Destination Port"
+      Ponad 10 różnych zablokowanych portów z jednego IP w 24 h (skanowanie portów).
+
+Odrzucone:
+  - 4601eaec "Network Scans Count By Destination IP" - liczy różne hosty docelowe, a my monitorujemy
+    jeden host (Wazuh liczy zdarzenia osobno dla każdego agenta).
+  - 3761e026 "Linux Network Service Scanning - Auditd" - wykrywa uruchomienie nmap/nc NA naszej maszynie
+    (skanowanie wychodzące), wymaga dodatkowych reguł auditd.
+  - reguły opencanary_* - wymagają honeypota OpenCanary.
+
+Dlaczego ręcznie: fc947f8e i fab0ddf0 leżą w katalogu "unsupported" SigmaHQ (stara składnia agregacji
+"| count() by"), więc automatyczne konwertery ich nie obsługują. Warunek liczący przenosimy na
+mechanizm korelacji Wazuh: if_matched_sid + frequency + timeframe + same_* / different_*.
+
+Ważne szczegóły przeniesienia (opisane też w komentarzach w sigma_rules.xml):
+  - W Wazuh alert pojawia się przy zdarzeniu nr frequency (sprawdzone w wazuh-logtest),
+    więc Sigma "> 3" -> frequency=4, Sigma "> 10" -> frequency=11.
+    (Pierwsza wersja miała frequency=2 i w logtest odpalała się już przy 2. linii - stąd poprawka.)
+  - different_user / different_dstport porównuje każde wcześniejsze zdarzenie z bieżącym, a nie liczy
+    unikalnych wartości jak Sigma. To przybliżenie (np. konta a,b,a,c dadzą alert).
+  - Linia PAM "authentication failure", której używa Sigma, jest w Wazuh wyciszana (5711, poziom 0)
+    jako duplikat, dlatego liczymy równoważne komunikaty sshd ("Invalid user", "Failed password").
+  - "action: denied" z Sigmy = wpis [UFW BLOCK] z firewalla UFW na agencie.
+  - Wbudowany dekoder UFW działa tylko, gdy log ma znacznik czasu jądra "[ 1234.567]". Na nowszych
+    Ubuntu go nie ma, stąd własny dekoder w sigma_decoders.xml.
+  - Dodane ignore (300 s / 600 s), żeby jeden atak nie dawał serii alertów.
+  - Poziomy: Sigma medium -> Wazuh 8.
+
+
+2. WGRANIE NA SERWER SIEM
+-------------------------
+(EC2 włączone; IP serwera sprawdź w konsoli AWS, bo zmienia się po restarcie)
+
+Na swoim komputerze, PowerShell w folderze D:\studia\inżynierka\sigma_wazuh:
+  scp -i ..\klucz-siem.pem sigma_rules.xml sigma_decoders.xml ubuntu@<IP-serwera>:~
+
+Na serwerze (ssh):
+  sudo cp ~/sigma_rules.xml /var/ossec/etc/rules/
+  sudo cp ~/sigma_decoders.xml /var/ossec/etc/decoders/
+  sudo chown wazuh:wazuh /var/ossec/etc/rules/sigma_rules.xml /var/ossec/etc/decoders/sigma_decoders.xml
+  sudo chmod 660 /var/ossec/etc/rules/sigma_rules.xml /var/ossec/etc/decoders/sigma_decoders.xml
+
+  # sprawdź, czy katalogi są wczytywane (domyślnie tak - powinny być obie linie):
+  sudo grep -n "rule_dir\|decoder_dir" /var/ossec/etc/ossec.conf
+
+  sudo systemctl restart wazuh-manager
+  sudo systemctl status wazuh-manager --no-pager      # ma być "active (running)"
+
+Jeśli manager nie wstaje: sudo tail -n 30 /var/ossec/logs/ossec.log (pokaże plik i linię z błędem).
+
+
+3. TEST W wazuh-logtest (bez prawdziwego ataku)
+-----------------------------------------------
+  sudo /var/ossec/bin/wazuh-logtest
+Wklejaj linie z testy_logtest.txt po kolei i porównuj z "Oczekiwane".
+Zrób zrzuty ekranu z linii, przy których odpala 100300, 100301, 100302 i 100311 - nadają się do raportu.
+
+
+4. TEST NA ŻYWO (opcjonalnie, tylko w naszym środowisku)
+--------------------------------------------------------
+a) SSH - na serwerze SIEM, próby logowania na nieistniejące konta na agencie:
+     for u in test1 test2 test3 test4; do ssh -o BatchMode=yes -o ConnectTimeout=5 $u@172.31.35.192; done
+   Oczekiwany alert 100301 w Wazuh Dashboard. (Wariantu 100302 nie da się sprawdzić na żywo, bo na AWS
+   logowanie hasłem jest wyłączone i sshd nie pisze "Failed password" - zostaje test w logtest.)
+   Jeśli połączenie nie dochodzi (timeout), patrz punkt c).
+
+b) Skanowanie portów - najpierw UFW na agencie (agent-ofiara). KOLEJNOŚĆ WAŻNA, inaczej odetniesz SSH:
+     sudo ufw allow 22/tcp
+     sudo ufw logging low
+     sudo ufw enable
+     sudo ufw status verbose
+   Sprawdź, skąd agent czyta logi:
+     sudo grep -n "<location>\|journald" /var/ossec/etc/ossec.conf
+   Jeśli NIE ma tam ani /var/log/syslog, ani /var/log/kern.log, ani journald, dopisz przed </ossec_config>:
+     <localfile>
+       <log_format>syslog</log_format>
+       <location>/var/log/ufw.log</location>
+     </localfile>
+   i zrestartuj agenta: sudo systemctl restart wazuh-agent
+   (Jeśli któryś z nich jest - nic nie dopisuj, bo zdarzenia liczyłyby się podwójnie.)
+
+   Potem na serwerze SIEM:
+     sudo apt install -y nmap
+     nmap -Pn -p 1-50 172.31.35.192
+   Oczekiwany alert 100311.
+
+c) Security Group: pakiety, które blokuje Security Group, nie docierają do agenta, więc UFW ich nie widzi.
+   Na czas testu dodaj w SG agenta (agent-sg) regułę przychodzącą: All TCP, źródło = SG serwera
+   (launch-wizard-1). PO TEŚCIE JĄ USUŃ.
+
+d) Po teście: UFW może zostać włączony (SSH jest dozwolony), regułę z punktu c) usuń.
+
+Gdzie zobaczyć alerty: Wazuh Dashboard -> Threat Hunting, filtr rule.groups: sigma
+(albo nasz panel Streamlit - lista alertów, szukaj "Sigma").
+
+
+5. WYCOFANIE
+------------
+  sudo rm /var/ossec/etc/rules/sigma_rules.xml /var/ossec/etc/decoders/sigma_decoders.xml
+  sudo systemctl restart wazuh-manager

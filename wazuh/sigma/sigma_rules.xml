@@ -1,0 +1,95 @@
+<!--
+  Reguły Sigma przeniesione do formatu reguł Wazuh (4.14).
+  Plik kopiujemy na serwer jako /var/ossec/etc/rules/sigma_rules.xml
+  Zakres ID: 100300-100399 (100200+ zajmuje integracja ML).
+
+  Źródła (SigmaHQ, https://github.com/SigmaHQ/sigma, licencja Detection Rule License 1.1):
+    e76b413a-83d0-4b94-8e4c-85db4a5b8bdc  Suspicious OpenSSH Daemon Error            (rules/linux/builtin/sshd)
+    fc947f8e-ea81-4b14-9a7b-13f888f94e18  Failed Logins with Different Accounts
+                                          from Single Source - Linux                 (unsupported/linux)
+    fab0ddf0-b8a9-4d70-91ce-a20547209afb  Network Scans Count By Destination Port    (unsupported/network)
+
+  Poziomy: Sigma low -> 5, medium -> 8, high -> 12, critical -> 15.
+
+  Uwaga o "frequency" w Wazuh: alert pojawia się przy zdarzeniu nr frequency
+  (sprawdzone w wazuh-logtest; w kodzie src/analysisd/rules.c wartość jest zmniejszana o 2,
+  a Search_LastSids w eventinfo.c szuka frequency-1 wcześniejszych zdarzeń). Dlatego:
+    Sigma "count > 3"  -> co najmniej 4 zdarzenia  -> frequency="4"
+    Sigma "count > 10" -> co najmniej 11 zdarzeń   -> frequency="11"
+-->
+
+<group name="sigma,sshd,">
+
+  <!-- Sigma e76b413a: Suspicious OpenSSH Daemon Error.
+       Z 11 słów kluczowych Sigmy 4 są już w regułach wbudowanych Wazuh
+       (5707 buffer_get_string, 5714 crc32 compensation attack, 5747 bad client public DH value,
+       5748 Corrupted MAC on input), więc tu są pozostałe 7. -->
+  <rule id="100300" level="8">
+    <if_sid>5700</if_sid>
+    <match>unexpected internal error|unknown or unsupported key type|invalid certificate signing key|invalid elliptic curve value|incorrect signature|error in libcrypto|unexpected bytes remain after decoding</match>
+    <description>Sigma e76b413a: podejrzany błąd OpenSSH (możliwa próba exploitacji sshd)</description>
+    <mitre>
+      <id>T1190</id>
+    </mitre>
+    <group>sigma_e76b413a,</group>
+  </rule>
+
+  <!-- Sigma fc947f8e: Failed Logins with Different Accounts from Single Source.
+       Sigma: count(pam_user) by pam_rhost > 3 w ciągu 24 h.
+       W Wazuh linia PAM "authentication failure" z sshd jest celowo wyciszana (reguła 5711, poziom 0),
+       więc liczymy równoważne komunikaty samego sshd. Są dwa warianty, bo sshd zapisuje
+       nazwę użytkownika w różnych polach:
+         - nieistniejące konto ("Invalid user X from IP")          -> reguła 5710, pole srcuser
+         - istniejące konto ("Failed password for X from IP")      -> reguła 5760, pole user
+       pam_rhost -> srcip (same_srcip), count(pam_user) -> different_srcuser / different_user. -->
+  <rule id="100301" level="8" frequency="4" timeframe="86400" ignore="300">
+    <if_matched_sid>5710</if_matched_sid>
+    <same_srcip />
+    <different_srcuser />
+    <description>Sigma fc947f8e: nieudane logowania SSH na co najmniej 4 różne nieistniejące konta z $(srcip)</description>
+    <mitre>
+      <id>T1110</id>
+    </mitre>
+    <group>sigma_fc947f8e,authentication_failures,</group>
+  </rule>
+
+  <rule id="100302" level="8" frequency="4" timeframe="86400" ignore="300">
+    <if_matched_sid>5760</if_matched_sid>
+    <same_srcip />
+    <different_user />
+    <description>Sigma fc947f8e: nieudane logowania SSH na co najmniej 4 różne konta z $(srcip)</description>
+    <mitre>
+      <id>T1110</id>
+    </mitre>
+    <group>sigma_fc947f8e,authentication_failures,</group>
+  </rule>
+
+</group>
+
+<group name="sigma,firewall,">
+
+  <!-- Pomocnicza: pojedynczy pakiet zablokowany przez UFW.
+       Poziom 2 = nie zapisuje się jako alert (domyślny próg to 3), ale Wazuh pamięta zdarzenie
+       i może je policzyć w regule 100311. Reguła 4100 to wbudowana grupa zdarzeń typu firewall. -->
+  <rule id="100310" level="2">
+    <if_sid>4100</if_sid>
+    <match>[UFW BLOCK]</match>
+    <description>UFW: zablokowane połączenie $(srcip) -> $(dstip):$(dstport)</description>
+    <group>firewall_drop,</group>
+  </rule>
+
+  <!-- Sigma fab0ddf0: Network Scans Count By Destination Port.
+       Sigma: action=denied, count(dst_port) by src_ip > 10 w ciągu 24 h.
+       action=denied -> 100310 (UFW BLOCK), src_ip -> same_srcip, count(dst_port) -> different_dstport. -->
+  <rule id="100311" level="8" frequency="11" timeframe="86400" ignore="600">
+    <if_matched_sid>100310</if_matched_sid>
+    <same_srcip />
+    <different_dstport />
+    <description>Sigma fab0ddf0: skanowanie portów, ponad 10 różnych zablokowanych portów z $(srcip)</description>
+    <mitre>
+      <id>T1046</id>
+    </mitre>
+    <group>sigma_fab0ddf0,recon,</group>
+  </rule>
+
+</group>
