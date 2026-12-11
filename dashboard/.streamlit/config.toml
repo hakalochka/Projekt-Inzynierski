@@ -3,3 +3,14 @@ headless = true
 
 [browser]
 gatherUsageStats = false
+
+[client]
+toolbarMode = "viewer"
+
+[theme]
+base = "dark"
+primaryColor = "#FF60D0"
+backgroundColor = "#9a8fd6"
+secondaryBackgroundColor = "#8f84cc"
+textColor = "#ffffff"
+font = "sans serif"

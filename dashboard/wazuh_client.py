@@ -258,6 +258,17 @@ def demo_alerts(start: datetime, end: datetime, seed: int = 7) -> list[dict]:
                                "sshd: brute force trying to get access to the system. Non existent user.",
                                ["syslog", "sshd", "authentication_failures"],
                                ("T1110", "Brute Force", "Credential Access"), ip, country, user))
+    # przykładowe alerty z naszych reguł Sigma (100301, 100311)
+    ts = start + timedelta(seconds=0.6 * span)
+    docs.append(mk(ts, agents[1], "100301", 8,
+                   "Sigma fc947f8e: nieudane logowania SSH na co najmniej 4 różne nieistniejące konta z 203.0.113.45",
+                   ["sigma", "sshd", "sigma_fc947f8e", "authentication_failures"],
+                   ("T1110", "Brute Force", "Credential Access"), "203.0.113.45", "Netherlands"))
+    ts = start + timedelta(seconds=0.8 * span)
+    docs.append(mk(ts, agents[1], "100311", 8,
+                   "Sigma fab0ddf0: skanowanie portów, ponad 10 różnych zablokowanych portów z 198.51.100.23",
+                   ["sigma", "firewall", "sigma_fab0ddf0", "recon"],
+                   ("T1046", "Network Service Discovery", "Discovery"), "198.51.100.23", "Germany"))
     docs.sort(key=lambda d: d["timestamp"], reverse=True)
     return docs
 
