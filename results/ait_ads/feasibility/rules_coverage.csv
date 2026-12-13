@@ -1,0 +1,12 @@
+rule_id,alerty,grupy,w_ait
+23502,2294,vulnerability-detector,False
+23508,1046,vulnerability-detector,False
+23504,661,vulnerability-detector,False
+23505,435,vulnerability-detector,False
+23503,137,vulnerability-detector,False
+23506,15,vulnerability-detector,False
+5501,15,pam|syslog|authentication_success,True
+5502,11,pam|syslog,True
+52002,8,local|syslog|apparmor,False
+5402,6,syslog|sudo,True
+5715,5,syslog|sshd|authentication_success,True
