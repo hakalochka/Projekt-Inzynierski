@@ -1,0 +1,26 @@
+<group name="ml_detection,">
+
+  <!--wynik modelu co minute zapisywany w indeksie-->
+  <rule id="100200" level="3">
+    <decoded_as>json</decoded_as>
+    <field name="ml_detector.model">\.+</field>
+    <description>ML: ocena okna $(ml_detector.window_start), RF score $(ml_detector.rf_score)</description>
+  </rule>
+
+  <!-- Random Forest, okno - atak -->
+  <rule id="100201" level="12">
+    <if_sid>100200</if_sid>
+    <field name="ml_detector.rf_alarm">^1$</field>
+    <description>ML (Random Forest): podejrzana aktywność w oknie $(ml_detector.window_start), score $(ml_detector.rf_score), reguły $(ml_detector.top_rules)</description>
+    <group>ml_alarm,</group>
+  </rule>
+
+  <!--Isolation Forest, okno - anomalia -->
+  <rule id="100202" level="8">
+    <if_sid>100200</if_sid>
+    <field name="ml_detector.iso_alarm">^1$</field>
+    <description>ML (Isolation Forest): anomalia w oknie $(ml_detector.window_start), score $(ml_detector.iso_score)</description>
+    <group>ml_alarm,</group>
+  </rule>
+
+</group>
