@@ -1,0 +1,3 @@
+# /etc/cron.d/ml-detector - uruchamia detektor ML co minutę
+# flock pilnuje żeby nie uruchomić drugiej kopii kiedy poprzednia jeszcze liczy np. podczas dużego ataku
+* * * * * root flock -n /run/ml-detector.lock bash -c '. /opt/ml-detector/.env && /opt/ml-detector/venv/bin/python /opt/ml-detector/ml_detector.py' >> /var/log/ml-detector/cron.log 2>&1
