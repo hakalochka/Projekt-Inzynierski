@@ -1,6 +1,6 @@
 # Panel do wizualizacji alertów z Wazuha
 
-Panel zrobiłam w Streamlit w ramach projektu inżynierskiego. Łączy się z Wazuh Indexerem (to jest OpenSearch, indeks `wazuh-alerts-4.x-*`), pobiera alerty i pokazuje je na wykresach i w tabeli. Chodziło o to, żeby szybciej zobaczyć, co się dzieje na serwerze, bez przeklikiwania się przez Wazuh Dashboard.
+Panel został opracowany z wykorzystaniem biblioteki Streamlit w ramach projektu inżynierskiego. Aplikacja łączy się z Wazuh Indexerem, pobiera zgromadzone alerty i prezentuje je w formie wykresów oraz tabel. Jej celem jest ułatwienie monitorowania zdarzeń bezpieczeństwa poprzez przejrzyste przedstawienie alertów i ich najważniejszych parametrów w jednym interfejsie.
 
 ## Co jest w panelu
 
@@ -8,17 +8,17 @@ Na górze są podstawowe liczby: ile jest alertów, ile z nich ma poziom średni
 
 Niżej są zakładki:
 
-- **Przegląd** – wykres alertów w czasie z podziałem na poziomy (te same kategorie co w Wazuhu), reguły, które odpalały się najczęściej, i alerty dla każdego agenta.
+- **Przegląd** – wykres alertów w czasie z podziałem na poziomy, reguły, które odpalały się najczęściej, i alerty dla każdego agenta.
 - **MITRE ATT&CK** – techniki i taktyki, które pojawiały się najczęściej.
 - **Źródła ataków** – adresy IP z największą liczbą alertów, do tego kraj, najwyższy poziom alertu i konta, na które najczęściej próbowano się zalogować.
 - **Lista alertów** – można wyszukiwać alerty i otworzyć cały dokument alertu w JSON.
-- **Wykrycia ML** – alerty z reguł z grupy `ml_detection`. Na razie ta zakładka jest tylko przygotowana pod model, który jeszcze nie jest podpięty.
+- **Wykrycia ML** – alerty z reguł z grupy `ml_detection`.
 
 W pasku bocznym można ustawić zakres czasu, wybrać agentów i minimalny poziom reguły. Dane odświeżają się co 60 sekund.
 
 ## Pliki
 
-- `app.py` – sam interfejs (Streamlit + Plotly)
+- `app.py` – sam interfejs
 - `wazuh_client.py` – zapytania do indexera, obróbka danych i generowanie danych demo
 - `requirements.txt` – potrzebne biblioteki
 - `panel.env.example` – przykładowa konfiguracja połączenia (bez hasła)
@@ -34,13 +34,13 @@ $env:DEMO="1"
 py -m streamlit run app.py
 ```
 
-Panel będzie pod adresem http://localhost:8501. Dane w tym trybie są wygenerowane (na górze strony wyświetla się ostrzeżenie), a adresy IP są z zakresów dokumentacyjnych z RFC 5737, więc to nie są prawdziwe adresy.
+Panel będzie pod adresem http://localhost:8501. Dane w tym trybie są wygenerowane, a adresy IP są z zakresów dokumentacyjnych z RFC 5737, więc to nie są prawdziwe adresy.
 
-## Jak uruchomić na serwerze SIEM (prawdziwe alerty)
+## Jak uruchomić na serwerze SIEM
 
-Na serwerze panel słucha tylko na `127.0.0.1`. Dzięki temu nie musiałam otwierać żadnych nowych portów w Security Group, a port 9200 indexera dalej nie jest dostępny z zewnątrz. Do panelu łączę się przez tunel SSH.
+Panel działa lokalnie na adresie 127.0.0.1, a dostęp do niego jest możliwy przez tunel SSH. Dzięki temu nie ma potrzeby udostępniania dodatkowych portów, a port 9200 indexera pozostaje zamknięty z zewnątrz.
 
-1. Skopiować folder `dashboard` na serwer (ja robię `git pull` w repozytorium, ale `scp` też zadziała).
+1. Skopiować folder `dashboard` na serwer.
 2. Zainstalować środowisko:
    ```bash
    sudo apt install -y python3-venv
@@ -71,7 +71,6 @@ Na serwerze panel słucha tylko na `127.0.0.1`. Dzięki temu nie musiałam otwie
 
 ## Bezpieczeństwo
 
-- Hasła nie ma w kodzie ani w repozytorium, jest tylko w pliku `~/.panel.env` na serwerze (uprawnienia 600).
+- Hasła nie ma w kodzie ani w repozytorium, jest tylko w pliku `~/.panel.env` na serwerze.
 - Panel słucha tylko na `127.0.0.1`, więc da się do niego wejść wyłącznie przez tunel SSH.
 - Certyfikat indexera jest samopodpisany i domyślnie panel go nie weryfikuje. Żeby włączyć weryfikację, trzeba skopiować `/etc/wazuh-indexer/certs/root-ca.pem` do katalogu domowego i ustawić zmienną `WAZUH_INDEXER_CA`.
-- Do zrobienia: na razie panel łączy się jako `admin`, co nie jest najlepszym pomysłem. Lepiej będzie założyć w indexerze osobnego użytkownika, który ma tylko prawo odczytu indeksu `wazuh-alerts-*`.
