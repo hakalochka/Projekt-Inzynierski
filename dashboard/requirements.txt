@@ -2,3 +2,4 @@ streamlit>=1.50
 plotly>=5.20
 pandas>=2.1
 requests>=2.31
+streamlit-autorefresh>=1.0

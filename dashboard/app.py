@@ -15,6 +15,12 @@ from PIL import Image, ImageFilter
 
 import wazuh_client as wc
 
+try:
+    from streamlit_autorefresh import st_autorefresh
+    _AUTO = True
+except Exception:
+    _AUTO = False
+
 
 GREEN, CYAN, YELLOW, PURPLE, PINK = "#B6E8B2", "#3FBFE0", "#F2C46D", "#9770E8", "#FF60D0"   # żółty jak na tarczy 3D
 SEVERITY_COLORS = {
@@ -180,6 +186,10 @@ html, body, [class*="css"], .stApp, .stApp * {{font-family: 'Outfit', sans-serif
 /* status systemu w pasku bocznym */
 .status {{background: rgba(255,255,255,.75); border: 1px solid #ece8f3; border-radius: 16px;
     padding: 12px 14px; font-size: 13px; line-height: 2;}}
+/* pasek powiadomień o alertach wysokich/krytycznych */
+.alert-banner {{background: linear-gradient(90deg, #ffe3f1, #ffd0e6); border: 1px solid #f3a9cf;
+    color: #8a1f55; border-radius: 16px; padding: 12px 16px; font-size: 14px; margin-bottom: 14px;
+    box-shadow: 0 6px 18px rgba(240,80,150,.15);}}
 </style>
 """, unsafe_allow_html=True)
 
@@ -268,6 +278,10 @@ except requests.exceptions.RequestException as e:
 agents = sorted(df_all["agent"].unique()) if not df_all.empty else []
 sel_agents = st.sidebar.multiselect("Agenci", agents, default=agents)
 min_level = st.sidebar.slider("Minimalny poziom reguły", 0, 15, 0)
+powiadomienia = st.sidebar.toggle("Powiadomienia o alertach", value=True,
+    help="Wyskakujące powiadomienie przy nowym alercie wysokim lub krytycznym (poziom 12+).")
+if powiadomienia and _AUTO:
+    st_autorefresh(interval=60000, key="auto_powiadom")
 
 df = df_all[df_all["agent"].isin(sel_agents) & (df_all["poziom"] >= min_level)]
 sigma = df[df["grupy"].str.contains("sigma", na=False)]
@@ -306,6 +320,27 @@ st.markdown('<div class="kpis">'
             + kpi("Unikalne IP źródłowe", df["zrodlo_ip"].nunique(), "adresy z alertami", GREEN)
             + "</div>", unsafe_allow_html=True)
 st.write("")
+
+# ---------------------------------------------------------------- powiadomienia o alertach
+if powiadomienia:
+    wazne = df[df["poziom"] >= 12].sort_values("czas")
+    baseline = st.session_state.get("ostatnie_powiadom")
+    if baseline is None:
+        st.session_state["ostatnie_powiadom"] = (
+            wazne["czas"].max() if not wazne.empty else pd.Timestamp.now(tz=wc.LOCAL_TZ))
+    else:
+        nowe = wazne[wazne["czas"] > baseline]
+        for _, r in nowe.tail(5).iterrows():
+            st.toast(f"{str(r['opis'])[:70]} · poziom {int(r['poziom'])} · {r['agent']}", icon="\U0001f6a8")
+        if not nowe.empty:
+            st.session_state["ostatnie_powiadom"] = nowe["czas"].max()
+    if not wazne.empty:
+        ost = wazne.iloc[-1]
+        st.markdown(
+            f'<div class="alert-banner">\U0001f6a8 <b>{len(wazne)}</b> alertów wysokich/krytycznych w tym zakresie. '
+            f'Najnowszy: {html.escape(str(ost["opis"])[:80])} '
+            f'(poziom {int(ost["poziom"])}, {html.escape(str(ost["agent"]))})</div>',
+            unsafe_allow_html=True)
 
 if df.empty:
     st.info("Brak alertów dla wybranych filtrów.")
