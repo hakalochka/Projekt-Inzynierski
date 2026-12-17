@@ -1,0 +1,9 @@
+# /etc/logrotate.d/ml-detector - rotacja logów detektora codziennie, bedziemy trzymac 7 dni
+/var/log/ml-detector/*.json /var/log/ml-detector/*.log {
+    daily
+    rotate 7
+    compress
+    missingok
+    notifempty
+    copytruncate
+}
