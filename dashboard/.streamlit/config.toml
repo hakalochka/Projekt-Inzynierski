@@ -8,9 +8,9 @@ gatherUsageStats = false
 toolbarMode = "viewer"
 
 [theme]
-base = "dark"
+base = "light"
 primaryColor = "#FF60D0"
-backgroundColor = "#9a8fd6"
-secondaryBackgroundColor = "#8f84cc"
-textColor = "#ffffff"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f4f1fa"
+textColor = "#1c1a24"
 font = "sans serif"
