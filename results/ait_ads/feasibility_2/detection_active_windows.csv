@@ -1,0 +1,5 @@
+phase,okna_ataku,okna_aktywne,RF_wykryte_aktywne,ISO_wykryte_aktywne,RF_wykryte_nieaktywne
+dirb,17,12,12,12,0
+network_scans,1,0,0,0,0
+ssh_users,4,0,0,0,0
+wpscan,17,10,10,10,0

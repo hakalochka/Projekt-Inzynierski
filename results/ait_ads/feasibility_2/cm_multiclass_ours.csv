@@ -1,0 +1,6 @@
+rzeczywista faza,BENIGN,dirb,reverse_shell,wpscan
+BENIGN,2056,0,3,0
+dirb,5,11,0,1
+network_scans,1,0,0,0
+ssh_users,4,0,0,0
+wpscan,8,7,0,2

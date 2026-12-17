@@ -1,0 +1,6 @@
+atak,start (UTC),koniec (UTC),w zakresie pliku z alertami,alerty w czasie ataku,reguły,faza pominięta w AIT-ADS
+network_scans,2026-12-12 00:14:21+00:00,2026-12-12 00:14:55+00:00,True,0,,True
+cracking,2026-12-12 00:15:44+00:00,2026-12-12 00:16:16+00:00,True,0,,True
+network_scans,2026-12-12 00:17:46+00:00,2026-12-12 00:18:39+00:00,True,0,,True
+network_scans,2026-12-12 00:29:50+00:00,2026-12-12 00:30:11+00:00,False,0,,True
+cracking,2026-12-12 01:05:46+00:00,2026-12-12 01:05:58+00:00,False,0,,True
