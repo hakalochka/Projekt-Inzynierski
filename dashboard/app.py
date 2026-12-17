@@ -331,13 +331,13 @@ if powiadomienia:
     else:
         nowe = wazne[wazne["czas"] > baseline]
         for _, r in nowe.tail(5).iterrows():
-            st.toast(f"{str(r['opis'])[:70]} · poziom {int(r['poziom'])} · {r['agent']}", icon="\U0001f6a8")
+            st.toast(f"{str(r['opis'])[:70]} · poziom {int(r['poziom'])} · {r['agent']}")
         if not nowe.empty:
             st.session_state["ostatnie_powiadom"] = nowe["czas"].max()
     if not wazne.empty:
         ost = wazne.iloc[-1]
         st.markdown(
-            f'<div class="alert-banner">\U0001f6a8 <b>{len(wazne)}</b> alertów wysokich/krytycznych w tym zakresie. '
+            f'<div class="alert-banner"><b>{len(wazne)}</b> alertów wysokich/krytycznych w tym zakresie. '
             f'Najnowszy: {html.escape(str(ost["opis"])[:80])} '
             f'(poziom {int(ost["poziom"])}, {html.escape(str(ost["agent"]))})</div>',
             unsafe_allow_html=True)
