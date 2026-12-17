@@ -12,7 +12,7 @@ from pathlib import Path
 import joblib
 import pandas as pd
 
-
+#konfiguracja
 BASE = Path(os.environ.get("ML_DETECTOR_HOME", "/opt/ml-detector"))
 
 BUNDLE_PATH = BASE / "detector_bundle.joblib"
@@ -25,8 +25,8 @@ INDEXER_PASSWORD = os.environ.get("INDEXER_PASSWORD", "")
 INDEXER_CA = os.environ.get("INDEXER_CA", "/etc/wazuh-indexer/certs/root-ca.pem")
 INDEX_PATTERN = "wazuh-alerts-4.x-*"
 
-LAG = pd.Timedelta("90s")           
-MAX_CATCH_UP = 10                  
+LAG = pd.Timedelta("90s")          
+MAX_CATCH_UP = 10                   
 ML_GROUP = "ml_detection"           
 
 SOURCE_FIELDS = [
@@ -35,7 +35,7 @@ SOURCE_FIELDS = [
 ]
 
 
-#wazuh
+#wazuh Indexer
 def _request(method, path, body=None):
     url = INDEXER_URL.rstrip("/") + path
     data = json.dumps(body).encode() if body is not None else None
@@ -44,6 +44,9 @@ def _request(method, path, body=None):
     token = base64.b64encode(f"{INDEXER_USER}:{INDEXER_PASSWORD}".encode()).decode()
     req.add_header("Authorization", f"Basic {token}")
     ctx = ssl.create_default_context(cafile=INDEXER_CA) if Path(INDEXER_CA).exists() else ssl.create_default_context()
+    
+    if hasattr(ssl, "VERIFY_X509_STRICT"):
+        ctx.verify_flags &= ~ssl.VERIFY_X509_STRICT
     with urllib.request.urlopen(req, context=ctx, timeout=60) as resp:
         return json.loads(resp.read())
 
@@ -171,13 +174,11 @@ def window_features(df, cfg, start, end):
         feats = feats.reindex(full, fill_value=0)
         seen = df.groupby("win")["rule_id"].apply(set).reindex(full)
 
-
     rel_cols = ["n_alerts", "n_level_ge7", "n_rules", "n_srcip", "n_mitre"] + [f"grp_{g}" for g in top_groups]
     for c in rel_cols:
         base = feats[c].shift(1).rolling(cfg["baseline_windows"], min_periods=5).median().fillna(0)
         feats[f"{c}_rel"] = (feats[c] + 1) / (base + 1)
 
-    #reguły w oknie ktore nie wystąpiły w ostatniej godzinie
     new_rules, history = [], []
     for s in seen:
         s = s if isinstance(s, set) else set()
@@ -188,9 +189,8 @@ def window_features(df, cfg, start, end):
     return feats
 
 
-#detekcja
+# detekcja
 def detect(windows, source, bundle):
-    """Zwraca listę zdarzeń (słowników) dla podanych okien."""
     cfg = bundle
     win = pd.Timedelta(cfg["window"])
 
@@ -199,7 +199,7 @@ def detect(windows, source, bundle):
     recent_end = windows[-1] + win
     docs = source.alerts(recent_start, recent_end)
 
-    #24h 
+    #24h
     older_counts = source.rule_counts(windows[0] - pd.Timedelta(cfg["rare_history"]), recent_start)
 
     alerts = pd.DataFrame([parse_alert(a) for a in docs],
