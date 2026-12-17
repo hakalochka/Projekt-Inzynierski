@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 import html
 import io
+import datetime as dt
 import json
 import os
 from pathlib import Path
@@ -231,6 +232,18 @@ def load(hours: float, demo: bool):
     return wc.to_dataframe(docs), total, start, end
 
 
+@st.cache_data(ttl=60, show_spinner="Pobieranie alertów z Wazuh Indexer...")
+def load_zakres(start_iso: str, end_iso: str, demo: bool):
+    start = pd.Timestamp(start_iso).to_pydatetime()
+    end = pd.Timestamp(end_iso).to_pydatetime()
+    if demo:
+        docs = wc.demo_alerts(start, end)
+        total = len(docs)
+    else:
+        docs, total = wc.fetch_alerts(wc.IndexerConfig.from_env(), start, end)
+    return wc.to_dataframe(docs), total, start, end
+
+
 # ---------------------------------------------------------------- pasek boczny: logo i nawigacja
 logo = file_b64(LOGO)
 st.sidebar.markdown(f'<div class="brand"><div class="bt">Asystent<br>bezpieczeństwa</div>'
@@ -263,12 +276,31 @@ st.sidebar.markdown(f"<style>{' '.join(nav_css)}</style>", unsafe_allow_html=Tru
 # ---------------------------------------------------------------- pasek boczny: filtry
 st.sidebar.markdown('<div class="sec" style="margin-top:14px">Filtry</div>', unsafe_allow_html=True)
 demo = os.getenv("DEMO", "0") == "1"
-range_label = st.sidebar.selectbox("Zakres czasu", list(RANGES), index=1)
+range_label = st.sidebar.selectbox("Zakres czasu", list(RANGES) + ["Własny zakres…"], index=1)
+
+custom = None
+if range_label == "Własny zakres…":
+    teraz = pd.Timestamp.now(tz=wc.LOCAL_TZ)
+    d_od = st.sidebar.date_input("Od – data", value=(teraz - pd.Timedelta(days=1)).date(), key="d_od")
+    t_od = st.sidebar.time_input("Od – godzina", value=dt.time(0, 0), key="t_od")
+    d_do = st.sidebar.date_input("Do – data", value=teraz.date(), key="d_do")
+    t_do = st.sidebar.time_input("Do – godzina", value=teraz.floor("min").time(), key="t_do")
+    c_start = pd.Timestamp(f"{d_od} {t_od}", tz=wc.LOCAL_TZ).tz_convert("UTC")
+    c_end = pd.Timestamp(f"{d_do} {t_do}", tz=wc.LOCAL_TZ).tz_convert("UTC")
+    custom = (c_start.isoformat(), c_end.isoformat())
+
 if st.sidebar.button("Odśwież dane", key="odswiez", width="stretch"):
     load.clear()
+    load_zakres.clear()
 
 try:
-    df_all, total, start, end = load(RANGES[range_label], demo)
+    if custom is not None:
+        if custom[1] <= custom[0]:
+            st.sidebar.error("„Do” musi być późniejsze niż „Od”.")
+            st.stop()
+        df_all, total, start, end = load_zakres(custom[0], custom[1], demo)
+    else:
+        df_all, total, start, end = load(RANGES[range_label], demo)
 except requests.exceptions.RequestException as e:
     st.error("Nie udało się połączyć z Wazuh Indexer. Sprawdź adres, login i hasło "
              "(zmienne WAZUH_INDEXER_*) oraz czy usługa wazuh-indexer działa.")
